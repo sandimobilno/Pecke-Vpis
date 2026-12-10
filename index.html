@@ -582,9 +582,62 @@
       statusBox.style.display = 'block';
     }
 
-    function isValidEmail(email) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      return emailRegex.test(email);
+    function getEmailValidationError(email) {
+      if (!email) {
+        return "Vnesite e-poštni naslov.";
+      }
+
+      if (/\s/.test(email)) {
+        return "E-poštni naslov ne sme vsebovati presledkov.";
+      }
+
+      const atCount = (email.match(/@/g) || []).length;
+      if (atCount !== 1) {
+        return "E-poštni naslov mora vsebovati natanko en znak @.";
+      }
+
+      const [localPart, domainPart] = email.split("@");
+
+      if (!localPart || localPart.length > 64) {
+        return "Del e-poštnega naslova pred znakom @ je prazen ali predolg.";
+      }
+
+      if (localPart.startsWith(".") || localPart.endsWith(".")) {
+        return "Del pred znakom @ se ne sme začeti ali končati s piko.";
+      }
+
+      if (localPart.includes("..")) {
+        return "E-poštni naslov ne sme vsebovati zaporednih pik (..).";
+      }
+
+      if (!/^[A-Za-z0-9._-]+$/.test(localPart)) {
+        return "Del pred znakom @ lahko vsebuje samo črke A-Z, številke 0-9 ter znake ., _ in - (brez šumnikov in posebnih znakov).";
+      }
+
+      if (!domainPart || domainPart.length > 253 || !domainPart.includes(".")) {
+        return "Domena za znakom @ ni veljavna (npr. domena.si).";
+      }
+
+      if (domainPart.startsWith(".") || domainPart.endsWith(".") || domainPart.includes("..")) {
+        return "Domena ne sme imeti začetne, končne ali zaporednih pik.";
+      }
+
+      const domainLabels = domainPart.split(".");
+      for (const label of domainLabels) {
+        if (!/^[A-Za-z0-9-]+$/.test(label)) {
+          return "Domena lahko vsebuje samo črke A-Z, številke 0-9 in vezaj (-).";
+        }
+        if (label.startsWith("-") || label.endsWith("-")) {
+          return "Deli domene se ne smejo začeti ali končati z vezajem (-).";
+        }
+      }
+
+      const tld = domainLabels[domainLabels.length - 1];
+      if (!/^[A-Za-z]{2,24}$/.test(tld)) {
+        return "Končnica domene (npr. .si, .com) mora vsebovati samo črke A-Z (vsaj 2 znaka).";
+      }
+
+      return "";
     }
 
     function validateForm() {
@@ -595,8 +648,7 @@
       const email = emailInput.value.trim();
       const nacinElem = document.querySelector('input[name="nacin"]:checked');
 
-      const isEmailValid = isValidEmail(email);
-      const isFormFilled = ime !== '' && priimek !== '' && isEmailValid && nacinElem !== null;
+      const isFormFilled = ime !== '' && priimek !== '' && email !== '' && nacinElem !== null;
 
       submitBtn.disabled = !isFormFilled;
       submitBtn.textContent = "Zabeleži vzpon";
@@ -722,7 +774,8 @@
       }
 
       // Preverjanje e-pošte
-      if (!isValidEmail(email)) {
+      const emailError = getEmailValidationError(email);
+      if (emailError) {
         emailInput.style.borderColor = 'red';
         if (!imaNapako) {
           emailInput.focus();
@@ -731,7 +784,10 @@
       }
 
       if (imaNapako || !nacinElem) {
-        showStatus("Napaka: Prosimo, preverite vnose. Ime in priimek lahko vsebujeta samo črke, presledke, vezaj in opuščaj, e-poštni naslov pa mora biti veljaven.", "error");
+        const napakaSporocilo = emailError
+          ? `Napaka pri e-pošti: ${emailError}`
+          : "Napaka: Prosimo, preverite vnose. Ime in priimek lahko vsebujeta samo črke, presledke, vezaj in opuščaj, e-poštni naslov pa mora biti veljaven.";
+        showStatus(napakaSporocilo, "error");
         return;
       }
 
