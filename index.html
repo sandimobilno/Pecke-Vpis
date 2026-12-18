@@ -532,6 +532,8 @@
 
     let currentDistance = null;
     let isLocationValid = false;
+ lastValidLocationAt = 0;
+    let lastValidLocationAt = 0;
 
     // Funkciji za odpiranje in zapiranje modalnih oken
     function openModal(modalId) {
@@ -685,13 +687,15 @@
           refreshGpsBtn.disabled = false;
 
           if (currentDistance <= MAX_RADIUS_METERS) {
-            showStatus(`Nahajate se v območju vpisa! (${currentDistance} m od točke vpisa, natančnost: ±${accuracy} m)`, "success");
+            showStatus(`Nahajate se v območju vpisa! (${currentDistance}\u00a0m od točke vpisa, natančnost: ±${accuracy}\u00a0m)`, "success");
             isLocationValid = true;
+            lastValidLocationAt = Date.now();
             validateForm();
             if (callback) callback(true);
           } else {
-            showStatus(`Predaleč ste od točke vpisa, dovoljeno je do ${MAX_RADIUS_METERS} m! (${currentDistance} m od točke vpisa, natančnost: ±${accuracy} m)`, "error");
+            showStatus(`Predaleč ste od točke vpisa, dovoljeno je do ${MAX_RADIUS_METERS}\u00a0m! (${currentDistance}\u00a0m od točke vpisa, natančnost: ±${accuracy}\u00a0m)`, "error");
             isLocationValid = false;
+            lastValidLocationAt = 0;
             submitBtn.disabled = true;
             submitBtn.textContent = "Vpis ni mogoč (predaleč ste)";
             if (callback) callback(false);
@@ -712,6 +716,7 @@
           }
           showStatus(errorMsg, "error");
           isLocationValid = false;
+          lastValidLocationAt = 0;
           submitBtn.disabled = true;
           submitBtn.textContent = "Omogočite GPS lokacijo";
 
@@ -803,7 +808,9 @@
           const gpsTime = position.timestamp;
           const currentTime = new Date().getTime();
 
-          if (currentTime - gpsTime > 180000) {
+          const recentValidCheck = isLocationValid && (currentTime - lastValidLocationAt <= 10 * 60 * 1000);
+
+          if (currentTime - gpsTime > 180000 && !recentValidCheck) {
             showStatus("GPS podatek je zastarel. Stran se bo samodejno osvežila...", "error");
             setTimeout(() => {
               window.location.reload();
@@ -871,8 +878,9 @@
             });
 
           } else {
-            showStatus(`Predaleč ste od točke vpisa, dovoljeno je do ${MAX_RADIUS_METERS} m! (${currentDistance} m od točke vpisa, natančnost: ±${accuracy} m)`, "error");
+            showStatus(`Predaleč ste od točke vpisa, dovoljeno je do ${MAX_RADIUS_METERS}\u00a0m! (${currentDistance}\u00a0m od točke vpisa, natančnost: ±${accuracy}\u00a0m)`, "error");
             isLocationValid = false;
+            lastValidLocationAt = 0;
             submitBtn.disabled = true;
             submitBtn.textContent = "Vpis ni mogoč (predaleč ste)";
             refreshGpsBtn.disabled = false;
